@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { parseCsv, analyze, analyzeCsv, CsvError } from '../csv-utils.js';
+import { parseCsv, analyze, analyzeCsv, isMissing, CsvError } from '../csv-utils.js';
 
 const fixture = (name) =>
   readFileSync(fileURLToPath(new URL(`../examples/${name}`, import.meta.url)), 'utf8');
@@ -158,4 +158,40 @@ test('analyze is deterministic across repeated runs', () => {
 
 test('analyze accepts an already-parsed document', () => {
   assert.equal(analyze(parseCsv('a\n1\n')).rowCount, 1);
+});
+
+test('reports which rows are duplicates and which row they repeat', () => {
+  const { duplicates } = analyzeCsv('a,b\n1,2\n3,4\n1,2\n3,4\n1,2\n');
+  assert.deepEqual(duplicates, [
+    { row: 2, firstRow: 0 },
+    { row: 3, firstRow: 1 },
+    { row: 4, firstRow: 0 },
+  ]);
+});
+
+test('duplicate count always equals the number of reported duplicates', () => {
+  const result = analyzeCsv('a\nx\nx\ny\nx\n');
+  assert.equal(result.duplicateRows, result.duplicates.length);
+});
+
+test('totals missing cells across all columns', () => {
+  assert.equal(analyzeCsv('a,b\n,\n1,\n').missingCells, 3);
+});
+
+test('isMissing treats absent, empty and whitespace-only values as missing', () => {
+  assert.equal(isMissing(undefined), true);
+  assert.equal(isMissing(''), true);
+  assert.equal(isMissing('  \t'), true);
+  assert.equal(isMissing('0'), false);
+  assert.equal(isMissing(' x '), false);
+});
+
+test('sample-dirty.csv reports where its duplicates and missing cells are', () => {
+  const result = analyzeCsv(fixture('sample-dirty.csv'));
+  assert.equal(result.missingCells, 5);
+  // Data rows 4 and 8 (zero-based 3 and 7) repeat data row 2 (zero-based 1).
+  assert.deepEqual(result.duplicates, [
+    { row: 3, firstRow: 1 },
+    { row: 7, firstRow: 1 },
+  ]);
 });
