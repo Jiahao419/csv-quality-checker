@@ -18,10 +18,15 @@ containing personal information.
 
 ## What it does
 
-- Select a CSV with the file picker, or drag and drop it onto the page.
-- Reports **total data rows**, **total columns**, **missing cells per column** (count and
-  percentage), and **duplicate data rows**.
+- Select a CSV with the file picker, drag and drop it onto the page, or click
+  **Try sample data** to see the tool working immediately.
+- Reports **total data rows**, **total columns**, **total missing cells**, **missing cells
+  per column** (count, percentage and a bar), and **duplicate data rows**.
+- Shows a **data preview** of the first 10 rows, with missing cells highlighted and each
+  duplicate row labelled with the row it repeats.
 - Explains malformed CSV with a specific error instead of showing misleading numbers.
+
+![Data preview with missing cells and duplicate rows highlighted](screenshots/data-preview.jpg)
 
 ### How the numbers are counted
 
@@ -59,12 +64,15 @@ browsers block ES modules on the `file://` origin.
 ## Using it
 
 1. Open the page.
-2. Drag a CSV onto the drop zone, or click **Choose a CSV file**.
-3. Read the three summary metrics and the per-column missing-values table.
+2. Drag a CSV onto the drop zone, click **Choose a CSV file**, or click
+   **Try sample data**.
+3. Read the summary cards, the per-column missing-values table, and the data preview.
+   Cards turn orange when they indicate a problem.
 
-Try `examples/sample-dirty.csv`, a small synthetic file with known defects. It should
-report 8 data rows, 4 columns, 2 duplicate rows, 4 missing emails (50%), and 1 missing
-score (12.5%).
+**Try sample data** loads `examples/sample-dirty.csv`, a small synthetic file with known
+defects. It should report 8 data rows, 4 columns, 5 missing cells, 2 duplicate rows,
+4 missing emails (50%), and 1 missing score (12.5%). Rows 4 and 8 are flagged as
+duplicates of row 2.
 
 ## Testing
 
