@@ -1,28 +1,43 @@
 /* CSV Quality Checker - plain CSS, no framework, no external fonts. */
 
 :root {
-  --bg: #f7f8fa;
+  --bg: #f5f7fa;
   --surface: #ffffff;
   --text: #1b1f24;
   --muted: #5a6472;
-  --border: #d9dee5;
+  --border: #dde2e9;
   --accent: #1f5fa9;
+  --accent-soft: #e8f0fa;
   --accent-text: #ffffff;
+  --warn: #b45309;
+  --warn-soft: #fdf3e4;
+  --missing-bg: #fde8e8;
+  --missing-text: #a32020;
+  --dup-bg: #fff6d6;
+  --dup-tag: #8a6100;
   --error-bg: #fdeced;
   --error-border: #c62828;
   --error-text: #8c1d1d;
   --focus: #0b63ce;
+  --radius: 10px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15181c;
-    --surface: #1e2227;
+    --bg: #121519;
+    --surface: #1c2026;
     --text: #e9edf2;
     --muted: #a3adba;
-    --border: #343a42;
+    --border: #323941;
     --accent: #6ea8e8;
-    --accent-text: #11161b;
+    --accent-soft: #1f2c3b;
+    --accent-text: #0f151c;
+    --warn: #f0a94b;
+    --warn-soft: #33281a;
+    --missing-bg: #45201f;
+    --missing-text: #ffb4ab;
+    --dup-bg: #3b3218;
+    --dup-tag: #f3cf6b;
     --error-bg: #3a1e20;
     --error-border: #e57373;
     --error-text: #f3b5b5;
@@ -34,28 +49,42 @@
 
 body {
   margin: 0;
-  padding: 1.5rem 1rem 3rem;
+  padding: 2rem 1rem 3rem;
   background: var(--bg);
   color: var(--text);
   font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 main {
-  max-width: 48rem;
+  max-width: 52rem;
   margin: 0 auto;
 }
 
-h1 { font-size: 1.75rem; margin: 0 0 .25rem; }
+h1 { font-size: 2rem; line-height: 1.2; margin: .5rem 0 .5rem; letter-spacing: -.01em; }
 h2 { font-size: 1.15rem; margin: 2rem 0 .75rem; }
-h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
+h3 { font-size: 1rem; margin: 1.75rem 0 .6rem; }
 
-.tagline { color: var(--muted); margin: 0 0 1.5rem; }
+.badge {
+  display: inline-block;
+  margin: 0;
+  padding: .2rem .65rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: .8rem;
+  font-weight: 600;
+}
+
+.tagline { color: var(--muted); margin: 0 0 1.5rem; max-width: 40rem; }
 
 /* Keep focus visible for keyboard users on every interactive element. */
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* The results heading receives focus from script only, to move the reader there. */
+[tabindex="-1"]:focus { outline: none; }
 
 .visually-hidden {
   position: absolute;
@@ -67,16 +96,12 @@ h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
   border: 0;
 }
 
-/* The file input is visually hidden, so mirror its focus ring onto the label. */
-.button:focus-within {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
+/* ---------- File input ---------- */
 
 .dropzone {
   background: var(--surface);
   border: 2px dashed var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
   padding: 2rem 1rem;
   text-align: center;
   transition: border-color .15s, background-color .15s;
@@ -84,20 +109,44 @@ h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
 
 .dropzone.dragover {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  background: var(--accent-soft);
 }
 
 .dropzone-text { margin: 0 0 .25rem; font-weight: 600; }
 .dropzone-or { margin: .25rem 0 .75rem; color: var(--muted); font-size: .9rem; }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .6rem;
+}
+
 .button {
   display: inline-block;
   background: var(--accent);
   color: var(--accent-text);
-  padding: .6rem 1.1rem;
+  border: 2px solid var(--accent);
+  padding: .55rem 1.1rem;
   border-radius: 6px;
+  font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+.button:hover { filter: brightness(1.08); }
+
+.button-secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
+.button-secondary:hover { background: var(--accent-soft); filter: none; }
+
+/* The file input is visually hidden, so mirror its focus ring onto the label. */
+.button:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .hint { margin: .9rem 0 0; color: var(--muted); font-size: .85rem; }
@@ -106,7 +155,7 @@ h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
   margin: 1rem 0 0;
   color: var(--muted);
   font-size: .9rem;
-  word-break: break-all;
+  overflow-wrap: anywhere; /* long file names wrap, ordinary words stay whole */
 }
 
 .error {
@@ -119,9 +168,11 @@ h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
   color: var(--error-text);
 }
 
+/* ---------- Summary cards ---------- */
+
 .metrics {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: .75rem;
   margin: 0;
   padding: 0;
@@ -131,37 +182,147 @@ h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
 .metric {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-top: 4px solid var(--border);
+  border-radius: var(--radius);
   padding: 1rem .75rem;
   text-align: center;
 }
 
-.metric-value { display: block; font-size: 1.75rem; font-weight: 700; }
+.metric-value {
+  display: block;
+  font-size: 1.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .metric-label { display: block; color: var(--muted); font-size: .85rem; }
 
-.table-scroll { overflow-x: auto; }
+.metric-warn {
+  border-top-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.metric-warn .metric-value { color: var(--warn); }
+
+/* ---------- Tables ---------- */
+
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
 
 table {
   width: 100%;
   border-collapse: collapse;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
 }
 
 th, td {
   padding: .55rem .75rem;
   border-bottom: 1px solid var(--border);
   text-align: left;
+  vertical-align: middle;
 }
 
-th { font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-tbody tr:last-child td { border-bottom: 0; }
+thead th {
+  font-size: .78rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+
+tbody tr:last-child > * { border-bottom: 0; }
 .num { text-align: right; }
 td.num { font-variant-numeric: tabular-nums; }
 
-/* Draw attention to columns that actually have gaps. */
-tr.has-missing td { font-weight: 600; }
+/* Missing-values table */
+.missing-table tbody th { font-weight: 500; }
+.missing-table tr.has-missing th,
+.missing-table tr.has-missing td.num { font-weight: 700; }
+
+.bar-col { width: 35%; }
+
+.bar {
+  display: block;
+  height: .55rem;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--warn);
+}
+
+/* Preview table */
+.preview-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin: 0 0 .6rem;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.legend { display: inline-flex; gap: 1rem; }
+.legend-item { display: inline-flex; align-items: center; gap: .35rem; }
+
+.swatch {
+  display: inline-block;
+  width: .9rem;
+  height: .9rem;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+}
+
+.swatch-missing { background: var(--missing-bg); }
+.swatch-dup { background: var(--dup-bg); }
+
+.preview-table { font-size: .9rem; }
+
+.preview-table td {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-table .row-num {
+  width: 1%; /* shrink to its content */
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: none;
+}
+
+.preview-table .missing-cell {
+  background: var(--missing-bg);
+  color: var(--missing-text);
+  font-style: italic;
+  font-size: .82rem;
+}
+
+.preview-table tr.dup-row > * { background: var(--dup-bg); }
+.preview-table tr.dup-row > .missing-cell { background: var(--missing-bg); }
+
+.tag {
+  display: inline-block;
+  margin-left: .5rem;
+  padding: 0 .4rem;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  color: var(--dup-tag);
+  font-size: .72rem;
+  font-weight: 600;
+}
+
+/* ---------- Footer sections ---------- */
 
 .definitions ul, .privacy p { color: var(--muted); }
 .definitions li { margin-bottom: .3rem; }
@@ -175,7 +336,15 @@ tr.has-missing td { font-weight: 600; }
 
 .repo a { color: var(--accent); }
 
+/* ---------- Small screens ---------- */
+
+@media (max-width: 40rem) {
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .bar-col { width: 25%; }
+}
+
 @media (max-width: 30rem) {
-  .metrics { grid-template-columns: 1fr; }
-  h1 { font-size: 1.5rem; }
+  body { padding-top: 1.25rem; }
+  h1 { font-size: 1.6rem; }
+  .metric-value { font-size: 1.5rem; }
 }

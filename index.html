@@ -10,10 +10,11 @@
 <body>
 <main>
   <header class="intro">
+    <p class="badge">Runs locally &middot; Nothing is uploaded</p>
     <h1>CSV Quality Checker</h1>
     <p class="tagline">
-      Check a CSV file for missing values, duplicate rows, and basic statistics.
-      Your file never leaves your computer.
+      Find missing values and duplicate rows in a CSV file in seconds,
+      without writing code and without your data leaving your computer.
     </p>
   </header>
 
@@ -23,11 +24,16 @@
     <div id="dropzone" class="dropzone">
       <p class="dropzone-text">Drag a CSV file here</p>
       <p class="dropzone-or">or</p>
-      <label class="button" for="file-input">
-        Choose a CSV file
-        <input id="file-input" type="file" accept=".csv,text/csv" class="visually-hidden">
-      </label>
-      <p class="hint">Maximum file size 5&nbsp;MB. Nothing is uploaded.</p>
+      <div class="actions">
+        <label class="button" for="file-input">
+          Choose a CSV file
+          <input id="file-input" type="file" accept=".csv,text/csv" class="visually-hidden">
+        </label>
+        <button id="sample-button" type="button" class="button button-secondary">
+          Try sample data
+        </button>
+      </div>
+      <p class="hint">Maximum file size 5&nbsp;MB.</p>
     </div>
 
     <p id="filename" class="filename" hidden></p>
@@ -35,7 +41,7 @@
   </section>
 
   <section id="results" aria-labelledby="results-heading" hidden>
-    <h2 id="results-heading">Results</h2>
+    <h2 id="results-heading" tabindex="-1">Results</h2>
 
     <ul class="metrics">
       <li class="metric">
@@ -46,7 +52,11 @@
         <span class="metric-value" id="m-cols">0</span>
         <span class="metric-label">columns</span>
       </li>
-      <li class="metric">
+      <li class="metric" id="card-missing">
+        <span class="metric-value" id="m-missing">0</span>
+        <span class="metric-label">missing cells</span>
+      </li>
+      <li class="metric" id="card-dupes">
         <span class="metric-value" id="m-dupes">0</span>
         <span class="metric-label">duplicate rows</span>
       </li>
@@ -54,16 +64,33 @@
 
     <h3>Missing values by column</h3>
     <div class="table-scroll">
-      <table>
+      <table class="missing-table">
         <caption class="visually-hidden">Missing cells for each column</caption>
         <thead>
           <tr>
             <th scope="col">Column</th>
             <th scope="col" class="num">Missing</th>
             <th scope="col" class="num">Percent</th>
+            <th scope="col" class="bar-col"><span class="visually-hidden">Bar</span></th>
           </tr>
         </thead>
         <tbody id="missing-body"></tbody>
+      </table>
+    </div>
+
+    <h3>Data preview</h3>
+    <p class="preview-note">
+      <span id="preview-count"></span>
+      <span class="legend">
+        <span class="legend-item"><span class="swatch swatch-missing"></span>missing cell</span>
+        <span class="legend-item"><span class="swatch swatch-dup"></span>duplicate row</span>
+      </span>
+    </p>
+    <div class="table-scroll">
+      <table class="preview-table">
+        <caption class="visually-hidden">First rows of the file, with problems highlighted</caption>
+        <thead id="preview-head"></thead>
+        <tbody id="preview-body"></tbody>
       </table>
     </div>
   </section>

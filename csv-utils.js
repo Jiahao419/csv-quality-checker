@@ -160,7 +160,7 @@ export function parseCsv(text) {
 }
 
 /** A cell is missing when it is absent, empty, or whitespace-only. */
-function isMissing(value) {
+export function isMissing(value) {
   return value === undefined || value.trim() === '';
 }
 
@@ -185,17 +185,31 @@ export function analyze({ headers, rows }) {
     };
   });
 
-  // JSON encoding of the trimmed cells gives a collision-free key, so a value
-  // containing the separator cannot fake a duplicate.
-  const seen = new Set();
-  let duplicateRows = 0;
-  for (const row of rows) {
-    const key = JSON.stringify(headers.map((_, i) => (row[i] ?? '').trim()));
-    if (seen.has(key)) duplicateRows += 1;
-    else seen.add(key);
-  }
+  const missingCells = columns.reduce((sum, column) => sum + column.missing, 0);
 
-  return { rowCount, columnCount: headers.length, columns, duplicateRows };
+  // JSON encoding of the trimmed cells gives a collision-free key, so a value
+  // containing the separator cannot fake a duplicate. The map remembers where
+  // each row was first seen, so every duplicate can point back to its original.
+  const firstSeenAt = new Map();
+  const duplicates = [];
+  rows.forEach((row, index) => {
+    const key = JSON.stringify(headers.map((_, i) => (row[i] ?? '').trim()));
+    if (firstSeenAt.has(key)) {
+      duplicates.push({ row: index, firstRow: firstSeenAt.get(key) });
+    } else {
+      firstSeenAt.set(key, index);
+    }
+  });
+
+  return {
+    rowCount,
+    columnCount: headers.length,
+    columns,
+    missingCells,
+    duplicateRows: duplicates.length,
+    // Zero-based data row indexes (the header is not counted).
+    duplicates,
+  };
 }
 
 /** Convenience wrapper: parse then analyze. */
