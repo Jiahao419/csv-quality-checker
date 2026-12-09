@@ -485,3 +485,21 @@ td.num { font-variant-numeric: tabular-nums; }
   h1 { font-size: 1.6rem; }
   .metric-value { font-size: 1.5rem; }
 }
+
+/* ---------- Report download ---------- */
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin: 1rem 0 0;
+}
+
+.report-label { font-weight: 600; font-size: .9rem; }
+.report-hint { color: var(--muted); font-size: .8rem; }
+
+.button-small {
+  padding: .25rem .8rem;
+  font-size: .85rem;
+}

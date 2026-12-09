@@ -31,6 +31,11 @@ containing personal information.
   is still analyzed, and ambiguous columns are labelled with their position
   (`name · column 2`).
 - Explains malformed CSV with a specific error instead of showing misleading numbers.
+- **Downloads a report** as JSON or CSV: summary, per-column missing counts and
+  percentages, header warnings, duplicate row numbers, and the counting definitions. The
+  report is built in your browser; nothing is uploaded. In the CSV report, text that a
+  spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) is prefixed
+  with an apostrophe.
 
 ![Data preview with missing cells and duplicate rows highlighted](screenshots/data-preview.jpg)
 
@@ -96,7 +101,7 @@ node --test tests/
 This page has no backend. Your file is read with the browser's File API and analyzed in
 memory on your own machine. There is no `fetch` or `XMLHttpRequest` of file contents, no
 analytics, and no external script or stylesheet, so the page works offline once loaded.
-You can confirm this yourself in your browser's Network panel while analyzing a file.
+Downloaded reports are generated in the page too. You can confirm this yourself in your browser's Network panel while analyzing a file.
 
 ## Project documents
 
