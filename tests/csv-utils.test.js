@@ -11,6 +11,8 @@ import {
   fileRowNumber,
   matchingRows,
   sortColumns,
+  headerWarnings,
+  columnLabel,
   CsvError,
 } from '../csv-utils.js';
 
@@ -291,4 +293,69 @@ test('sample-dirty.csv sorts email, then score, then the complete columns', () =
     'id',
     'name',
   ]);
+});
+
+test('headerWarnings reports a duplicate column name with its positions', () => {
+  assert.deepEqual(headerWarnings(['name', 'name', 'age']), [
+    {
+      type: 'duplicate',
+      name: 'name',
+      columns: [1, 2],
+      message: 'The column name "name" is used 2 times (columns 1 and 2).',
+    },
+  ]);
+});
+
+test('headerWarnings reports blank and whitespace-only column names', () => {
+  const [warning] = headerWarnings(['id', '', '  ', 'age']);
+  assert.equal(warning.type, 'blank');
+  assert.deepEqual(warning.columns, [2, 3]);
+  assert.equal(warning.message, 'Columns 2 and 3 have no name.');
+});
+
+test('headerWarnings uses singular wording for one blank column', () => {
+  assert.equal(headerWarnings(['a', '']).at(0).message, 'Column 2 has no name.');
+});
+
+test('duplicate column names are compared trimmed and case-sensitively', () => {
+  assert.equal(headerWarnings(['id', ' id ']).length, 1, 'trimmed match is a duplicate');
+  assert.deepEqual(headerWarnings(['id', 'ID']), [], 'different case is not a duplicate');
+});
+
+test('headerWarnings lists three or more positions naturally', () => {
+  const [warning] = headerWarnings(['x', 'x', 'y', 'x']);
+  assert.equal(warning.message, 'The column name "x" is used 3 times (columns 1, 2 and 4).');
+});
+
+test('a clean header has no warnings', () => {
+  assert.deepEqual(headerWarnings(['id', 'name', 'email']), []);
+});
+
+test('header warnings do not stop the analysis', () => {
+  const result = analyzeCsv('name,name,,age\na,b,c,1\n');
+  assert.equal(result.rowCount, 1);
+  assert.equal(result.headerWarnings.length, 2);
+  assert.deepEqual(
+    result.headerWarnings.map((w) => w.type),
+    ['blank', 'duplicate']
+  );
+});
+
+test('columnLabel adds the position only where the name is ambiguous', () => {
+  const headers = ['name', 'name', '', 'age'];
+  assert.equal(columnLabel(headers, 0), 'name · column 1');
+  assert.equal(columnLabel(headers, 1), 'name · column 2');
+  assert.equal(columnLabel(headers, 2), '(no name) · column 3');
+  assert.equal(columnLabel(headers, 3), 'age');
+});
+
+test('columns keep their position and label after sorting', () => {
+  const { columns } = analyzeCsv('a,a\n1,\n');
+  const [first] = sortColumns(columns, 'missing');
+  assert.equal(first.index, 1);
+  assert.equal(first.label, 'a · column 2');
+});
+
+test('sample-dirty.csv has a clean header', () => {
+  assert.deepEqual(analyzeCsv(fixture('sample-dirty.csv')).headerWarnings, []);
 });

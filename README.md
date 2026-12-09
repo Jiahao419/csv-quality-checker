@@ -27,6 +27,9 @@ containing personal information.
   **Duplicates**, so a problem on row 500 is as easy to find as one on row 2. Missing cells
   are highlighted and each duplicate is labelled with the row it repeats. Up to 100
   matching rows are shown; the summary always covers the whole file.
+- **Warns about header problems**: blank column names and repeated column names. The file
+  is still analyzed, and ambiguous columns are labelled with their position
+  (`name · column 2`).
 - Explains malformed CSV with a specific error instead of showing misleading numbers.
 
 ![Data preview with missing cells and duplicate rows highlighted](screenshots/data-preview.jpg)
