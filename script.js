@@ -16,6 +16,7 @@ import {
   CsvError,
   MAX_FILE_BYTES,
 } from './csv-utils.js';
+import { buildReport, reportToJson, reportToCsv, reportFileName } from './report.js';
 
 const SAMPLE_URL = 'examples/sample-dirty.csv';
 // Enough to find problem rows in a real file, few enough that a 5 MB file
@@ -195,11 +196,11 @@ function renderPreview() {
 }
 
 /** Parse, analyze and render CSV text. */
-function analyzeText(text) {
+function analyzeText(text, fileName) {
   try {
     const parsed = parseCsv(text);
     const result = analyze(parsed);
-    current = { parsed, result };
+    current = { parsed, result, fileName };
     // A new file starts on the unfiltered view.
     document.querySelector('input[name="row-filter"][value="all"]').checked = true;
     renderMetrics(result);
@@ -245,7 +246,7 @@ function handleFile(file) {
   reader.onerror = () => {
     showError('That file could not be read. It may have been moved or renamed.');
   };
-  reader.onload = () => analyzeText(reader.result);
+  reader.onload = () => analyzeText(reader.result, file.name);
   reader.readAsText(file);
 }
 
@@ -258,7 +259,7 @@ sampleButton.addEventListener('click', async () => {
   try {
     const response = await fetch(SAMPLE_URL);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    analyzeText(await response.text());
+    analyzeText(await response.text(), 'sample-dirty.csv');
   } catch (err) {
     showError('The sample file could not be loaded. Try choosing a file instead.');
     console.error(err);
@@ -270,6 +271,44 @@ for (const input of filterInputs) {
     if (current) renderPreview();
   });
 }
+
+/** Save text as a file. The Blob lives in this page's memory; nothing is uploaded. */
+function download(text, fileName, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = el('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Revoke on the next tick, after the browser has started the download.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function currentReport() {
+  return buildReport(current.result, {
+    fileName: current.fileName,
+    generatedAt: new Date().toISOString(),
+  });
+}
+
+document.getElementById('download-json').addEventListener('click', () => {
+  if (!current) return;
+  download(
+    reportToJson(currentReport()),
+    reportFileName(current.fileName, 'json'),
+    'application/json'
+  );
+});
+
+document.getElementById('download-csv').addEventListener('click', () => {
+  if (!current) return;
+  download(
+    reportToCsv(currentReport()),
+    reportFileName(current.fileName, 'csv'),
+    'text/csv;charset=utf-8'
+  );
+});
 
 // The chosen column order is kept when a new file is loaded.
 for (const input of orderInputs) {
