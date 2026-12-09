@@ -150,13 +150,22 @@ export function parseCsv(text) {
   rows.forEach((row, index) => {
     if (row.length > headers.length) {
       throw new CsvError(
-        `Malformed CSV: row ${index + 2} has ${row.length} values but the header ` +
+        `Malformed CSV: row ${fileRowNumber(index)} has ${row.length} values but the header ` +
           `defines ${headers.length} columns. Check for an unquoted comma.`
       );
     }
   });
 
   return { headers, rows };
+}
+
+/**
+ * The row number a user sees in a spreadsheet for a zero-based data row index.
+ * The header is row 1, so the first data row is row 2. Every row number shown
+ * to users, in errors and in the preview, goes through this function.
+ */
+export function fileRowNumber(dataRowIndex) {
+  return dataRowIndex + 2;
 }
 
 /** A cell is missing when it is absent, empty, or whitespace-only. */
@@ -210,6 +219,39 @@ export function analyze({ headers, rows }) {
     // Zero-based data row indexes (the header is not counted).
     duplicates,
   };
+}
+
+/** Row filters offered in the preview. */
+export const ROW_FILTERS = ['all', 'missing', 'duplicates'];
+
+/**
+ * Zero-based indexes of the data rows matching a preview filter, in file order.
+ *
+ *   all        - every data row
+ *   missing    - rows with at least one missing cell
+ *   duplicates - rows counted as duplicates (first occurrences excluded)
+ *
+ * @param {{headers: string[], rows: string[][]}} parsed
+ * @param {ReturnType<typeof analyze>} result
+ * @param {'all' | 'missing' | 'duplicates'} filter
+ * @returns {number[]}
+ */
+export function matchingRows({ headers, rows }, result, filter) {
+  switch (filter) {
+    case 'all':
+      return rows.map((_, index) => index);
+    case 'missing': {
+      const matches = [];
+      rows.forEach((row, index) => {
+        if (headers.some((_, col) => isMissing(row[col]))) matches.push(index);
+      });
+      return matches;
+    }
+    case 'duplicates':
+      return result.duplicates.map((duplicate) => duplicate.row);
+    default:
+      throw new Error(`Unknown row filter: ${filter}`);
+  }
 }
 
 /** Convenience wrapper: parse then analyze. */
