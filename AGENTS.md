@@ -15,8 +15,12 @@ for what the project does; this file covers how changes are made.
 ## Privacy constraints
 
 - All CSV processing happens in the browser, using the File API.
-- Never add code that transmits file contents anywhere: no `fetch`, no `XMLHttpRequest`,
-  no analytics, no telemetry, no error reporting service.
+- Never add code that transmits file contents anywhere: no `fetch` or `XMLHttpRequest`
+  that sends data, no analytics, no telemetry, no error reporting service.
+- The only network request the app may make on its own is a same-origin `GET` of a static
+  file shipped in this repository (currently `examples/sample-dirty.csv` for the
+  **Try sample data** button). Any new request needs the same justification, and
+  `README.md` and `SPEC.md` must say so.
 - Never commit real datasets. Example files must be small and synthetic.
 
 ## Scope discipline

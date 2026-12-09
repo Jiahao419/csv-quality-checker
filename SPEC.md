@@ -28,13 +28,28 @@ inspection of an unfamiliar CSV dataset.
 3. **Presentation** — display results and errors clearly in a responsive one-page
    interface.
 
+## Implemented beyond the MVP
+
+Added after the MVP was working, tested and deployed. Each went through its own issue
+and pull request.
+
+| Feature | Issue / PR |
+| --- | --- |
+| **Try sample data** button and a row preview with missing cells and duplicate rows highlighted | #9 / #10 |
+| **Row filter**: All / With missing values / Duplicates, up to 100 matching rows shown | #11 / #16 |
+| **Whole file vs preview labels**, and a note that first occurrences are not counted as duplicates | #15 / #16 |
+| **Column sort**: file order, or most missing first | #12 / #17 |
+| **Header warnings** for blank and duplicate column names | #14 / #18 |
+| **Report download** as JSON or CSV | #13 / #19 |
+
 ## Out of scope
 
 No login or accounts. No database or server-side storage. No backend or paid API. No LLM
 dependency. No data-cleaning pipeline. No Excel/XLSX parsing. No charts or machine
 learning. No frameworks.
 
-Report export may be considered only after the MVP works and is tested.
+Report export was deferred until the MVP worked and was tested. It is now implemented as
+JSON and CSV downloads; other formats (PDF, Markdown) remain out of scope.
 
 ## Technical architecture
 
@@ -44,11 +59,14 @@ Vanilla HTML, CSS, and JavaScript with no build step and no runtime dependencies
 | --- | --- |
 | `index.html` | Page structure and content |
 | `style.css` | Layout, responsive rules, focus styles |
-| `csv-utils.js` | Pure functions: CSV parsing and quality metrics. No DOM access. |
-| `script.js` | DOM wiring: file input, drag/drop, rendering, error display |
-| `tests/csv-utils.test.js` | Node test runner suite against `csv-utils.js` |
+| `csv-utils.js` | Pure functions: parsing, metrics, row filters, column sorting, header warnings. No DOM access. |
+| `report.js` | Pure functions: JSON and CSV report builders. No DOM access. |
+| `script.js` | DOM wiring: file input, drag/drop, sample button, rendering, filters, downloads, error display |
+| `tests/csv-utils.test.js` | Node test suite for `csv-utils.js` |
+| `tests/report.test.js` | Node test suite for `report.js` |
+| `examples/sample-dirty.csv` | Synthetic sample with hand-counted defects |
 
-`csv-utils.js` is an ES module exporting pure functions. The browser loads it with
+`csv-utils.js` and `report.js` are ES modules exporting pure functions. The browser loads it with
 `<script type="module">`; the Node test suite imports the same file. One implementation,
 two consumers, no bundler and no duplicated logic.
 
@@ -76,7 +94,7 @@ These produce an informative error instead of misleading statistics:
 | --- | --- |
 | Empty file / header only | Error: no data rows to analyze |
 | Unterminated quoted field | Error naming the line where the quote opened |
-| Row with more fields than the header | Error: malformed row, reporting the row number |
+| Row with more fields than the header | Error: malformed row, reporting its spreadsheet row number |
 | File larger than 5 MB | Error before parsing (see below) |
 
 A row with **fewer** fields than the header is accepted, and its absent trailing cells are
@@ -99,8 +117,35 @@ error explains why rather than failing silently.
   one decimal place. Calculated against data rows, never against column count.
 - **Duplicate data rows** — repeated rows beyond the first occurrence. Comparison uses
   trimmed cell values and is case-sensitive. Three identical rows count as two duplicates.
+- **Missing cells (total)** — the sum of missing cells over all columns.
+- **Rows with missing values** (row filter) — data rows with at least one missing cell.
+- **Row numbers** — spreadsheet numbering: the header is row 1, so data row *i*
+  (zero-based) is row *i* + 2. Errors, the preview and reports all use this numbering.
+- **Header warnings** — a column name that is empty or whitespace-only is *blank*; a name
+  used more than once is a *duplicate*, compared trimmed and case-sensitively, like rows.
+  Positions are 1-based. These are warnings, not errors: analysis still runs, because
+  columns are tracked by position.
+- **Most missing first** — columns ordered by missing count, descending; ties keep file
+  order. Sorting on the exact count gives the same order as the percentage, since every
+  column shares the denominator.
 
 All metrics are deterministic so they can be verified against fixtures.
+
+## Report format
+
+Both reports contain the summary, every column's position, name, missing count and
+percentage, header warnings, duplicate rows (spreadsheet row numbers, with the row each
+one repeats), and the counting definitions.
+
+- **JSON** — one object; see `buildReport()` in `report.js`.
+- **CSV** — one table with four fields on every line: `section,item,value,detail`,
+  where `section` is `summary`, `column_missing`, `header_warning` or `duplicate_row`.
+  Commas, quotes and newlines are escaped. Text starting with `=`, `+`, `-` or `@` is
+  prefixed with `'`, so a column name from the user's file cannot run as a spreadsheet
+  formula. Numbers are written as-is.
+
+Reports are built from the analysis result with a timestamp passed in, so the same input
+always gives the same report.
 
 ## Acceptance criteria
 
@@ -118,6 +163,14 @@ All metrics are deterministic so they can be verified against fixtures.
 11. All controls are keyboard reachable with a visible focus indicator.
 12. No network request carries file contents (verifiable in the Network panel).
 13. `node --test tests/` passes.
+14. **Try sample data** loads the sample in one click.
+15. The row filter lists problem rows from anywhere in the file, not only its first rows
+    (the first 100 matches are shown, with the total stated), and row numbers match a
+    spreadsheet.
+16. **Most missing first** orders columns by missing count, with ties in file order.
+17. Blank and duplicate column names produce a warning, and analysis still runs.
+18. JSON and CSV reports download with the summary, columns, header warnings and
+    duplicates; the CSV report is valid CSV and neutralises formula-like text.
 
 ## Local run instructions
 
@@ -140,7 +193,10 @@ Node's built-in test runner (`node --test`), no test dependencies. Coverage:
 
 valid CSV · empty cells · whitespace-only cells · duplicate rows · quoted commas ·
 escaped quotes · multiline quoted fields · empty file · header-only file · malformed CSV ·
-CRLF vs LF · UTF-8 BOM · missingness percentages · short rows
+CRLF vs LF · UTF-8 BOM · missingness percentages · short rows · quoted empty field at end
+of file (regression) · duplicate positions · row filters · spreadsheet row numbers ·
+column sorting · header warnings · JSON and CSV reports, including reading the CSV report
+back with `parseCsv` · CSV escaping and formula neutralisation · report file names
 
 `examples/sample-dirty.csv` is a small synthetic file with known, hand-counted defects,
 asserted end to end so the shipped example stays correct.
@@ -151,13 +207,20 @@ no upload.
 
 ## Privacy guarantees
 
-The file is read with the browser's File API and parsed in memory. There is no backend,
-no fetch or XHR of file contents, and no external script or stylesheet. The page is static
-and works offline once loaded. This is verifiable by reading the source and by watching
-the Network panel while analyzing a file.
+- User-selected files are read with the browser's File API and parsed in memory. Their
+  contents are never sent over the network.
+- Reports are generated in the page and saved through a Blob and a download link; they are
+  not uploaded.
+- The only network request the app makes on its own is a same-origin GET of
+  `examples/sample-dirty.csv` when the user clicks **Try sample data**. It sends no data.
+- There is no backend, no analytics, and no external script, font or stylesheet.
+
+Once loaded, the page analyzes user files offline; only the sample button needs a
+connection, unless the sample is cached. This is verifiable by reading the source and by
+watching the Network panel.
 
 ## Future enhancements
 
-Beyond the MVP, in rough priority order: export a report as Markdown or JSON; per-column
-type inference; constant and near-constant column detection; streaming parse to lift the
-5 MB limit.
+Not implemented, in rough priority order: per-column type inference; constant and
+near-constant column detection; streaming parse to lift the 5 MB limit; a Markdown report.
+Changes should follow real user feedback rather than this list.
