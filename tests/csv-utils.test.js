@@ -10,6 +10,7 @@ import {
   isMissing,
   fileRowNumber,
   matchingRows,
+  sortColumns,
   CsvError,
 } from '../csv-utils.js';
 
@@ -253,4 +254,41 @@ test('sample-dirty.csv filters to its known problem rows', () => {
   assert.deepEqual(matchingRows(parsed, result, 'missing'), [1, 2, 3, 5, 7]);
   assert.deepEqual(matchingRows(parsed, result, 'duplicates'), [3, 7]);
   assert.equal(matchingRows(parsed, result, 'all').length, 8);
+});
+
+test('sortColumns puts the most-missing column first', () => {
+  const { columns } = analyzeCsv('a,b,c\n1,,\n2,,3\n');
+  assert.deepEqual(sortColumns(columns, 'missing').map((c) => c.name), ['b', 'c', 'a']);
+});
+
+test('sortColumns keeps the original order for ties', () => {
+  const { columns } = analyzeCsv('a,b,c,d\n,1,,1\n');
+  assert.deepEqual(sortColumns(columns, 'missing').map((c) => c.name), ['a', 'c', 'b', 'd']);
+});
+
+test('sortColumns original order matches the CSV header', () => {
+  const { columns } = analyzeCsv('z,y,x\n,,1\n');
+  assert.deepEqual(sortColumns(columns, 'original').map((c) => c.name), ['z', 'y', 'x']);
+});
+
+test('sortColumns does not modify the analysis result', () => {
+  const result = analyzeCsv('a,b\n1,\n');
+  const before = result.columns.map((c) => c.name);
+  const sorted = sortColumns(result.columns, 'missing');
+  assert.notEqual(sorted, result.columns, 'returns a new array');
+  assert.deepEqual(result.columns.map((c) => c.name), before);
+});
+
+test('sortColumns rejects an unknown order', () => {
+  assert.throws(() => sortColumns([], 'sideways'), /Unknown column order/);
+});
+
+test('sample-dirty.csv sorts email, then score, then the complete columns', () => {
+  const { columns } = analyzeCsv(fixture('sample-dirty.csv'));
+  assert.deepEqual(sortColumns(columns, 'missing').map((c) => c.name), [
+    'email',
+    'score',
+    'id',
+    'name',
+  ]);
 });

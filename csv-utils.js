@@ -221,6 +221,29 @@ export function analyze({ headers, rows }) {
   };
 }
 
+/**
+ * Order the per-column results for display, without modifying them.
+ *
+ *   original - the CSV's own column order
+ *   missing  - most missing first; ties keep the original order
+ *
+ * Sorting on the exact count rather than the rounded percentage is equivalent
+ * (every column shares the same denominator) and avoids rounding ties.
+ *
+ * @param {ReturnType<typeof analyze>['columns']} columns
+ * @param {'original' | 'missing'} order
+ */
+export function sortColumns(columns, order) {
+  if (order === 'original') return [...columns];
+  if (order === 'missing') {
+    return columns
+      .map((column, index) => ({ column, index }))
+      .sort((a, b) => b.column.missing - a.column.missing || a.index - b.index)
+      .map(({ column }) => column);
+  }
+  throw new Error(`Unknown column order: ${order}`);
+}
+
 /** Row filters offered in the preview. */
 export const ROW_FILTERS = ['all', 'missing', 'duplicates'];
 
