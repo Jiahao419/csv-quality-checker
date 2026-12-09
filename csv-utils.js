@@ -168,6 +168,77 @@ export function fileRowNumber(dataRowIndex) {
   return dataRowIndex + 2;
 }
 
+/** "1", "1 and 2", "1, 2 and 3" */
+function joinList(items) {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/** Header names keyed by trimmed value, with their 1-based column positions. */
+function headerPositions(headers) {
+  const positions = new Map();
+  headers.forEach((name, index) => {
+    const key = name.trim();
+    if (!positions.has(key)) positions.set(key, []);
+    positions.get(key).push(index + 1);
+  });
+  return positions;
+}
+
+/**
+ * Problems with the header row itself. These are warnings, not errors: the
+ * file is still analyzed, because columns are tracked by position.
+ *
+ * Duplicate names are compared trimmed and case-sensitively, the same rule as
+ * duplicate rows. Column positions are 1-based, as in a spreadsheet.
+ *
+ * @param {string[]} headers
+ * @returns {{type: 'blank' | 'duplicate', name?: string, columns: number[], message: string}[]}
+ */
+export function headerWarnings(headers) {
+  const warnings = [];
+  const positions = headerPositions(headers);
+
+  const blank = positions.get('') ?? [];
+  if (blank.length > 0) {
+    warnings.push({
+      type: 'blank',
+      columns: blank,
+      message:
+        blank.length === 1
+          ? `Column ${blank[0]} has no name.`
+          : `Columns ${joinList(blank)} have no name.`,
+    });
+  }
+
+  for (const [name, columns] of positions) {
+    if (name === '' || columns.length < 2) continue;
+    warnings.push({
+      type: 'duplicate',
+      name,
+      columns,
+      message: `The column name "${name}" is used ${columns.length} times (columns ${joinList(columns)}).`,
+    });
+  }
+
+  return warnings;
+}
+
+/**
+ * The name to show for a column. Blank and repeated names get their position
+ * added, because otherwise two table rows would look identical.
+ *
+ * @param {string[]} headers
+ * @param {number} index zero-based column position
+ */
+export function columnLabel(headers, index) {
+  const name = headers[index].trim();
+  const position = `column ${index + 1}`;
+  if (name === '') return `(no name) \u00b7 ${position}`;
+  const repeated = headers.filter((h) => h.trim() === name).length > 1;
+  return repeated ? `${name} \u00b7 ${position}` : headers[index];
+}
+
 /** A cell is missing when it is absent, empty, or whitespace-only. */
 export function isMissing(value) {
   return value === undefined || value.trim() === '';
@@ -188,6 +259,10 @@ export function analyze({ headers, rows }) {
     }
     return {
       name,
+      // Zero-based position in the header, so a column stays identifiable after
+      // sorting even when its name is blank or repeated.
+      index,
+      label: columnLabel(headers, index),
       missing,
       // Measured against data rows, not column count. One decimal place.
       missingPercent: rowCount === 0 ? 0 : Math.round((missing / rowCount) * 1000) / 10,
@@ -213,6 +288,7 @@ export function analyze({ headers, rows }) {
   return {
     rowCount,
     columnCount: headers.length,
+    headerWarnings: headerWarnings(headers),
     columns,
     missingCells,
     duplicateRows: duplicates.length,
