@@ -12,6 +12,7 @@ import {
   fileRowNumber,
   matchingRows,
   sortColumns,
+  columnLabel,
   CsvError,
   MAX_FILE_BYTES,
 } from './csv-utils.js';
@@ -78,6 +79,13 @@ function renderMetrics(result) {
   document.getElementById('card-dupes').classList.toggle('metric-warn', result.duplicateRows > 0);
 }
 
+function renderHeaderWarnings(result) {
+  const box = document.getElementById('header-warnings');
+  const list = document.getElementById('header-warning-list');
+  list.replaceChildren(...result.headerWarnings.map((w) => el('li', w.message)));
+  box.hidden = result.headerWarnings.length === 0;
+}
+
 function renderMissingTable(result) {
   const order = document.querySelector('input[name="column-order"]:checked').value;
   missingBody.replaceChildren();
@@ -85,7 +93,7 @@ function renderMissingTable(result) {
     const tr = el('tr');
     if (column.missing > 0) tr.className = 'has-missing';
 
-    const name = el('th', column.name === '' ? '(unnamed column)' : column.name);
+    const name = el('th', column.label);
     name.scope = 'row';
 
     const bar = el('span', undefined, 'bar');
@@ -130,7 +138,7 @@ function renderPreview() {
 
   const headRow = el('tr');
   headRow.append(el('th', 'Row', 'row-num'));
-  for (const name of headers) headRow.append(el('th', name === '' ? '(unnamed)' : name));
+  headers.forEach((_, index) => headRow.append(el('th', columnLabel(headers, index))));
   previewHead.replaceChildren(headRow);
 
   previewBody.replaceChildren();
@@ -195,6 +203,7 @@ function analyzeText(text) {
     // A new file starts on the unfiltered view.
     document.querySelector('input[name="row-filter"][value="all"]').checked = true;
     renderMetrics(result);
+    renderHeaderWarnings(result);
     renderMissingTable(result);
     renderFilterCounts();
     renderPreview();
