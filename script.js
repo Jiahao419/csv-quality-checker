@@ -5,10 +5,30 @@
  * between the file input and the page.
  */
 
-import { parseCsv, analyze, isMissing, CsvError, MAX_FILE_BYTES } from './csv-utils.js';
+import {
+  parseCsv,
+  analyze,
+  isMissing,
+  fileRowNumber,
+  matchingRows,
+  CsvError,
+  MAX_FILE_BYTES,
+} from './csv-utils.js';
 
 const SAMPLE_URL = 'examples/sample-dirty.csv';
-const PREVIEW_ROWS = 10;
+// Enough to find problem rows in a real file, few enough that a 5 MB file
+// cannot freeze the page building the table.
+const PREVIEW_LIMIT = 100;
+
+// [singular, plural] wording for each filter.
+const FILTER_DESCRIPTIONS = {
+  all: ['row', 'rows'],
+  missing: ['row with missing values', 'rows with missing values'],
+  duplicates: ['duplicate row', 'duplicate rows'],
+};
+
+// The file currently shown, so the filter can re-render without re-parsing.
+let current = null;
 
 const dropzone = document.getElementById('dropzone');
 const fileInput = document.getElementById('file-input');
@@ -21,6 +41,7 @@ const missingBody = document.getElementById('missing-body');
 const previewHead = document.getElementById('preview-head');
 const previewBody = document.getElementById('preview-body');
 const previewCount = document.getElementById('preview-count');
+const filterInputs = document.querySelectorAll('input[name="row-filter"]');
 
 const megabytes = (bytes) => (bytes / (1024 * 1024)).toFixed(1);
 
@@ -44,6 +65,7 @@ function clearError() {
 }
 
 function renderMetrics(result) {
+  document.getElementById('scope-rows').textContent = result.rowCount.toLocaleString();
   document.getElementById('m-rows').textContent = result.rowCount.toLocaleString();
   document.getElementById('m-cols').textContent = result.columnCount.toLocaleString();
   document.getElementById('m-missing').textContent = result.missingCells.toLocaleString();
@@ -81,9 +103,24 @@ function renderMissingTable(result) {
   }
 }
 
-function renderPreview(parsed, result) {
+function selectedFilter() {
+  return document.querySelector('input[name="row-filter"]:checked').value;
+}
+
+function renderFilterCounts() {
+  const { parsed, result } = current;
+  for (const filter of ['all', 'missing', 'duplicates']) {
+    document.getElementById(`count-${filter}`).textContent =
+      matchingRows(parsed, result, filter).length.toLocaleString();
+  }
+}
+
+function renderPreview() {
+  const { parsed, result } = current;
   const { headers, rows } = parsed;
-  const shown = rows.slice(0, PREVIEW_ROWS);
+  const filter = selectedFilter();
+  const matches = matchingRows(parsed, result, filter);
+  const shown = matches.slice(0, PREVIEW_LIMIT);
 
   // Data row index -> the data row it repeats.
   const duplicateOf = new Map(result.duplicates.map((d) => [d.row, d.firstRow]));
@@ -94,15 +131,27 @@ function renderPreview(parsed, result) {
   previewHead.replaceChildren(headRow);
 
   previewBody.replaceChildren();
-  shown.forEach((row, index) => {
+
+  if (shown.length === 0) {
+    const tr = el('tr');
+    const td = el('td', `No ${FILTER_DESCRIPTIONS[filter][1]} in this file.`, 'empty-state');
+    td.colSpan = headers.length + 1;
+    tr.append(td);
+    previewBody.append(tr);
+  }
+
+  for (const index of shown) {
+    const row = rows[index];
     const tr = el('tr');
     const numCell = el('td', undefined, 'row-num');
-    // Row numbers are 1-based data rows, matching the error messages' convention.
-    numCell.append(el('span', String(index + 1)));
+    // The row's real position in the file, not its position in this filtered list.
+    numCell.append(el('span', String(fileRowNumber(index))));
 
     if (duplicateOf.has(index)) {
       tr.className = 'dup-row';
-      numCell.append(el('span', `duplicate of row ${duplicateOf.get(index) + 1}`, 'tag'));
+      numCell.append(
+        el('span', `duplicate of row ${fileRowNumber(duplicateOf.get(index))}`, 'tag')
+      );
     }
     tr.append(numCell);
 
@@ -119,12 +168,19 @@ function renderPreview(parsed, result) {
     });
 
     previewBody.append(tr);
-  });
+  }
 
-  previewCount.textContent =
-    rows.length > PREVIEW_ROWS
-      ? `Showing the first ${PREVIEW_ROWS} of ${rows.length.toLocaleString()} rows.`
-      : `Showing all ${rows.length.toLocaleString()} rows.`;
+  const total = matches.length.toLocaleString();
+  const [one, many] = FILTER_DESCRIPTIONS[filter];
+  if (matches.length === 0) {
+    previewCount.textContent = `No ${many}.`;
+  } else if (matches.length === 1) {
+    previewCount.textContent = `Showing 1 ${one}.`;
+  } else if (matches.length > PREVIEW_LIMIT) {
+    previewCount.textContent = `Showing the first ${PREVIEW_LIMIT} of ${total} ${many}.`;
+  } else {
+    previewCount.textContent = `Showing all ${total} ${many}.`;
+  }
 }
 
 /** Parse, analyze and render CSV text. */
@@ -132,9 +188,13 @@ function analyzeText(text) {
   try {
     const parsed = parseCsv(text);
     const result = analyze(parsed);
+    current = { parsed, result };
+    // A new file starts on the unfiltered view.
+    document.querySelector('input[name="row-filter"][value="all"]').checked = true;
     renderMetrics(result);
     renderMissingTable(result);
-    renderPreview(parsed, result);
+    renderFilterCounts();
+    renderPreview();
     resultsEl.hidden = false;
     // Move focus to the results so keyboard and screen reader users land on them,
     // and so they scroll into view on small screens.
@@ -192,6 +252,12 @@ sampleButton.addEventListener('click', async () => {
     console.error(err);
   }
 });
+
+for (const input of filterInputs) {
+  input.addEventListener('change', () => {
+    if (current) renderPreview();
+  });
+}
 
 fileInput.addEventListener('change', () => {
   const [file] = fileInput.files;

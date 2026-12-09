@@ -42,6 +42,10 @@
 
   <section id="results" aria-labelledby="results-heading" hidden>
     <h2 id="results-heading" tabindex="-1">Results</h2>
+    <p class="scope-note">
+      <span class="scope-tag">Whole file</span>
+      These numbers cover all <strong id="scope-rows">0</strong> data rows.
+    </p>
 
     <ul class="metrics">
       <li class="metric">
@@ -59,6 +63,7 @@
       <li class="metric" id="card-dupes">
         <span class="metric-value" id="m-dupes">0</span>
         <span class="metric-label">duplicate rows</span>
+        <span class="metric-note">first occurrences not counted</span>
       </li>
     </ul>
 
@@ -78,15 +83,35 @@
       </table>
     </div>
 
-    <h3>Data preview</h3>
+    <h3>Row preview</h3>
+
+    <fieldset class="segmented" id="row-filter">
+      <legend>Show rows</legend>
+      <label>
+        <input type="radio" name="row-filter" value="all" checked>
+        <span>All <span class="count" id="count-all">0</span></span>
+      </label>
+      <label>
+        <input type="radio" name="row-filter" value="missing">
+        <span>With missing values <span class="count" id="count-missing">0</span></span>
+      </label>
+      <label>
+        <input type="radio" name="row-filter" value="duplicates">
+        <span>Duplicates <span class="count" id="count-duplicates">0</span></span>
+      </label>
+    </fieldset>
+
     <p class="preview-note">
-      <span id="preview-count"></span>
+      <span>
+        <span class="scope-tag scope-tag-preview">Preview</span>
+        <span id="preview-count" aria-live="polite"></span>
+      </span>
       <span class="legend">
         <span class="legend-item"><span class="swatch swatch-missing"></span>missing cell</span>
         <span class="legend-item"><span class="swatch swatch-dup"></span>duplicate row</span>
       </span>
     </p>
-    <div class="table-scroll">
+    <div class="table-scroll table-scroll-tall" tabindex="0" aria-label="Row preview, scrollable">
       <table class="preview-table">
         <caption class="visually-hidden">First rows of the file, with problems highlighted</caption>
         <thead id="preview-head"></thead>
@@ -103,7 +128,12 @@
       <li>Percentages are calculated against the number of <strong>data rows</strong>.</li>
       <li>
         A <strong>duplicate</strong> is any repeated row after its first occurrence,
-        compared on trimmed values and case-sensitively.
+        compared on trimmed values and case-sensitively. Three identical rows count as
+        two duplicates.
+      </li>
+      <li>
+        <strong>Row numbers</strong> match a spreadsheet: the header is row 1, so the
+        first data row is row 2.
       </li>
     </ul>
   </section>
