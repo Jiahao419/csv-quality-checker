@@ -11,6 +11,7 @@ import {
   isMissing,
   fileRowNumber,
   matchingRows,
+  sortColumns,
   CsvError,
   MAX_FILE_BYTES,
 } from './csv-utils.js';
@@ -42,6 +43,7 @@ const previewHead = document.getElementById('preview-head');
 const previewBody = document.getElementById('preview-body');
 const previewCount = document.getElementById('preview-count');
 const filterInputs = document.querySelectorAll('input[name="row-filter"]');
+const orderInputs = document.querySelectorAll('input[name="column-order"]');
 
 const megabytes = (bytes) => (bytes / (1024 * 1024)).toFixed(1);
 
@@ -77,8 +79,9 @@ function renderMetrics(result) {
 }
 
 function renderMissingTable(result) {
+  const order = document.querySelector('input[name="column-order"]:checked').value;
   missingBody.replaceChildren();
-  for (const column of result.columns) {
+  for (const column of sortColumns(result.columns, order)) {
     const tr = el('tr');
     if (column.missing > 0) tr.className = 'has-missing';
 
@@ -256,6 +259,13 @@ sampleButton.addEventListener('click', async () => {
 for (const input of filterInputs) {
   input.addEventListener('change', () => {
     if (current) renderPreview();
+  });
+}
+
+// The chosen column order is kept when a new file is loaded.
+for (const input of orderInputs) {
+  input.addEventListener('change', () => {
+    if (current) renderMissingTable(current.result);
   });
 }
 

@@ -68,6 +68,19 @@
     </ul>
 
     <h3>Missing values by column</h3>
+
+    <fieldset class="segmented" id="column-order">
+      <legend>Sort columns</legend>
+      <label>
+        <input type="radio" name="column-order" value="original" checked>
+        <span>File order</span>
+      </label>
+      <label>
+        <input type="radio" name="column-order" value="missing">
+        <span>Most missing first</span>
+      </label>
+    </fieldset>
+
     <div class="table-scroll">
       <table class="missing-table">
         <caption class="visually-hidden">Missing cells for each column</caption>

@@ -21,7 +21,8 @@ containing personal information.
 - Select a CSV with the file picker, drag and drop it onto the page, or click
   **Try sample data** to see the tool working immediately.
 - Reports **total data rows**, **total columns**, **total missing cells**, **missing cells
-  per column** (count, percentage and a bar), and **duplicate data rows**.
+  per column** (count, percentage and a bar), and **duplicate data rows**. The column
+  table can be sorted **most missing first** to surface the worst columns.
 - Shows a **row preview** that can be filtered to **All**, **With missing values**, or
   **Duplicates**, so a problem on row 500 is as easy to find as one on row 2. Missing cells
   are highlighted and each duplicate is labelled with the row it repeats. Up to 100
