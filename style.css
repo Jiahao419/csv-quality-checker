@@ -322,6 +322,128 @@ td.num { font-variant-numeric: tabular-nums; }
   font-weight: 600;
 }
 
+/* ---------- Scope labels: whole file vs preview ---------- */
+
+.scope-note {
+  margin: -.25rem 0 .9rem;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.scope-tag {
+  display: inline-block;
+  margin-right: .4rem;
+  padding: 0 .5rem;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: .75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.scope-tag-preview {
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.metric-note {
+  display: block;
+  margin-top: .15rem;
+  color: var(--muted);
+  font-size: .72rem;
+}
+
+/* ---------- Row filter (radio buttons styled as a segmented control) ---------- */
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin: 0 0 .75rem;
+  padding: 0;
+  border: 0;
+}
+
+.segmented legend {
+  width: 100%;
+  margin-bottom: .35rem;
+  padding: 0;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.segmented label {
+  position: relative;
+  cursor: pointer;
+}
+
+/* Hidden visually but still a real radio: arrow keys and screen readers work. */
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.segmented label > span {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .35rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: .9rem;
+}
+
+.segmented input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.segmented input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.count {
+  padding: 0 .4rem;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.segmented input:checked + span .count {
+  background: color-mix(in srgb, var(--accent-text) 25%, transparent);
+  color: inherit;
+}
+
+/* Up to 100 rows: scroll inside the box, keep the header in view. */
+.table-scroll-tall { max-height: 30rem; overflow: auto; }
+
+.table-scroll-tall thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.preview-table .empty-state {
+  padding: 1.5rem;
+  color: var(--muted);
+  text-align: center;
+  font-style: italic;
+  white-space: normal;
+  max-width: none;
+}
+
 /* ---------- Footer sections ---------- */
 
 .definitions ul, .privacy p { color: var(--muted); }

@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { parseCsv, analyze, analyzeCsv, isMissing, CsvError } from '../csv-utils.js';
+import {
+  parseCsv,
+  analyze,
+  analyzeCsv,
+  isMissing,
+  fileRowNumber,
+  matchingRows,
+  CsvError,
+} from '../csv-utils.js';
 
 const fixture = (name) =>
   readFileSync(fileURLToPath(new URL(`../examples/${name}`, import.meta.url)), 'utf8');
@@ -194,4 +202,55 @@ test('sample-dirty.csv reports where its duplicates and missing cells are', () =
     { row: 3, firstRow: 1 },
     { row: 7, firstRow: 1 },
   ]);
+});
+
+const analyzeWithParsed = (text) => {
+  const parsed = parseCsv(text);
+  return { parsed, result: analyze(parsed) };
+};
+
+test('fileRowNumber matches spreadsheet numbering, with the header as row 1', () => {
+  assert.equal(fileRowNumber(0), 2);
+  assert.equal(fileRowNumber(98), 100);
+});
+
+test('malformed-row errors use the same row numbers as the preview', () => {
+  // The bad row is data row index 1, which a spreadsheet shows as row 3.
+  assert.throws(() => parseCsv('a,b\n1,2\n1,2,3\n'), /row 3 has 3 values/);
+});
+
+test('missing filter finds a problem row far beyond the first 10', () => {
+  let csv = 'id,name\n';
+  for (let i = 1; i <= 120; i++) csv += `${i},${i === 100 ? '' : `n${i}`}\n`;
+  const { parsed, result } = analyzeWithParsed(csv);
+  assert.deepEqual(matchingRows(parsed, result, 'missing'), [99]);
+});
+
+test('missing filter matches rows with any missing cell, including short rows', () => {
+  const { parsed, result } = analyzeWithParsed('a,b\n1,2\n1\n,2\n 3 ,4\n');
+  assert.deepEqual(matchingRows(parsed, result, 'missing'), [1, 2]);
+});
+
+test('duplicates filter matches exactly the counted duplicates', () => {
+  const { parsed, result } = analyzeWithParsed('a\nx\ny\nx\nx\n');
+  const rows = matchingRows(parsed, result, 'duplicates');
+  assert.deepEqual(rows, [2, 3]);
+  assert.equal(rows.length, result.duplicateRows);
+});
+
+test('all filter returns every data row in file order', () => {
+  const { parsed, result } = analyzeWithParsed('a\n1\n2\n3\n');
+  assert.deepEqual(matchingRows(parsed, result, 'all'), [0, 1, 2]);
+});
+
+test('an unknown filter is a programming error', () => {
+  const { parsed, result } = analyzeWithParsed('a\n1\n');
+  assert.throws(() => matchingRows(parsed, result, 'oops'), /Unknown row filter/);
+});
+
+test('sample-dirty.csv filters to its known problem rows', () => {
+  const { parsed, result } = analyzeWithParsed(fixture('sample-dirty.csv'));
+  assert.deepEqual(matchingRows(parsed, result, 'missing'), [1, 2, 3, 5, 7]);
+  assert.deepEqual(matchingRows(parsed, result, 'duplicates'), [3, 7]);
+  assert.equal(matchingRows(parsed, result, 'all').length, 8);
 });
